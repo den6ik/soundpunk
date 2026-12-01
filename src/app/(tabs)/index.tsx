@@ -58,7 +58,7 @@ export default function HomeScreen() {
       <BackdropFX />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 96 }}
           showsVerticalScrollIndicator={false}>
           {/* Brand strip */}
           <View

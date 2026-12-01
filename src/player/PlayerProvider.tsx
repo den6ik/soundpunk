@@ -1,6 +1,7 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { streamUrlFor } from '@/data/audius';
 import type { Track } from '@/data/types';
 import { useLibrary } from '@/library/LibraryProvider';
 
@@ -46,13 +47,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setIndex(i);
       setCurrent(track);
       try {
-        player.replace(track.streamUrl);
+        player.replace(streamUrlFor(track.id));
         player.play();
       } catch {
         // player may be mid-release; the next status update reports the error
       }
+      pushHistoryTrack(track);
     },
-    [player],
+    [player, pushHistoryTrack],
   );
 
   const playTrack = useCallback(
@@ -60,9 +62,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const q = nextQueue && nextQueue.length ? nextQueue : [track];
       const i = Math.max(0, q.findIndex((t) => t.id === track.id));
       loadAt(i, q);
-      pushHistoryTrack(track);
     },
-    [loadAt, pushHistoryTrack],
+    [loadAt],
   );
 
   const toggle = useCallback(() => {

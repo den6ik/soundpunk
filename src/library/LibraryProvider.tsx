@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Track } from '@/data/types';
 import { pushHistory } from '@/library/history';
@@ -22,6 +22,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [favorites, setFavorites] = useState<Track[]>([]);
   const [history, setHistory] = useState<Track[]>([]);
   const [ready, setReady] = useState(false);
+  // If the initial read fails we must not immediately persist the empty state
+  // over data that may still be on disk.
+  const skipFavWrite = useRef(false);
+  const skipHistWrite = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -32,7 +36,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         setFavorites(parseTracks(favRaw));
         setHistory(parseTracks(histRaw));
       } catch {
-        // storage unreadable: start empty
+        skipFavWrite.current = true;
+        skipHistWrite.current = true;
       } finally {
         if (alive) setReady(true);
       }
@@ -44,11 +49,19 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!ready) return;
+    if (skipFavWrite.current) {
+      skipFavWrite.current = false;
+      return;
+    }
     AsyncStorage.setItem(FAV_KEY, serializeTracks(favorites)).catch(() => {});
   }, [favorites, ready]);
 
   useEffect(() => {
     if (!ready) return;
+    if (skipHistWrite.current) {
+      skipHistWrite.current = false;
+      return;
+    }
     AsyncStorage.setItem(HIST_KEY, serializeTracks(history)).catch(() => {});
   }, [history, ready]);
 

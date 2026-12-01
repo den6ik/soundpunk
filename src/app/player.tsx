@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -71,22 +71,34 @@ export default function PlayerScreen() {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [barWidth, setBarWidth] = useState(0);
   const [loadError, setLoadError] = useState(false);
+  const handledId = useRef<string | null>(null);
+
+  const loadById = useCallback(
+    (trackId: string) => {
+      getTrack(trackId)
+        .then((t) => {
+          if (t) playTrack(t, [t]);
+          else setLoadError(true);
+        })
+        .catch(() => setLoadError(true));
+    },
+    [playTrack],
+  );
 
   useEffect(() => {
-    let alive = true;
-    if (id && (!current || current.id !== id)) {
-      getTrack(id)
-        .then((t) => {
-          if (alive && t) playTrack(t, [t]);
-        })
-        .catch(() => {
-          if (alive) setLoadError(true);
-        });
+    if (id && (!current || current.id !== id) && handledId.current !== id) {
+      handledId.current = id;
+      const timer = setTimeout(() => loadById(id), 0);
+      return () => clearTimeout(timer);
     }
-    return () => {
-      alive = false;
-    };
-  }, [id, current, playTrack]);
+  }, [id, current, loadById]);
+
+  const retryDeepLink = () => {
+    if (!id) return;
+    setLoadError(false);
+    handledId.current = null;
+    loadById(id);
+  };
 
   if (!current) {
     return (
@@ -96,11 +108,14 @@ export default function PlayerScreen() {
           <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
             <TopBar onBack={() => router.back()} onSettings={() => router.push('/settings')} />
             {loadError ? (
-              <StatusCard
-                title="Нет сигнала"
-                hint="Не удалось загрузить трек из Audius. Проверьте сеть и попробуйте снова."
-                icon="cloud-offline-outline"
-              />
+              <View style={{ gap: 10 }}>
+                <StatusCard
+                  title="Нет сигнала"
+                  hint="Не удалось загрузить трек из Audius. Проверьте сеть и попробуйте снова."
+                  icon="cloud-offline-outline"
+                />
+                {id ? <NeonButton label="Повторить" icon="refresh" onPress={retryDeepLink} /> : null}
+              </View>
             ) : (
               <StatusCard title="Загрузка" hint="Тянем трек из открытого каталога." icon="radio-outline" />
             )}
@@ -111,7 +126,8 @@ export default function PlayerScreen() {
   }
 
   const favorite = isFavorite(current.id);
-  const queueAfter = queue.filter((t) => t.id !== current.id);
+  const currentIndex = queue.findIndex((t) => t.id === current.id);
+  const queueAfter = currentIndex >= 0 ? queue.slice(currentIndex + 1) : queue.filter((t) => t.id !== current.id);
   const pct = duration > 0 ? Math.min(1, position / duration) : 0;
 
   return (
@@ -258,12 +274,13 @@ export default function PlayerScreen() {
           </View>
 
           {hasError ? (
-            <View style={{ marginBottom: 16 }}>
+            <View style={{ gap: 10, marginBottom: 16 }}>
               <StatusCard
                 title="Ошибка воспроизведения"
                 hint="Трек не загрузился. Попробуйте ещё раз."
                 icon="warning-outline"
               />
+              <NeonButton label="Повторить" icon="refresh" onPress={() => playTrack(current, queue)} />
             </View>
           ) : null}
 
