@@ -60,11 +60,13 @@ export default function PlayerScreen() {
     position,
     duration,
     hasError,
+    blocked,
     playTrack,
     toggle,
     seek,
     next,
     prev,
+    retry,
   } = usePlayer();
   const { isFavorite, toggleFavorite } = useLibrary();
 
@@ -275,6 +277,17 @@ export default function PlayerScreen() {
                 icon="warning-outline"
               />
               <NeonButton label="Повторить" icon="refresh" onPress={() => playTrack(current, queue)} />
+            </View>
+          ) : null}
+
+          {blocked ? (
+            <View style={{ gap: 10, marginBottom: 16 }}>
+              <StatusCard
+                title="Нужен Wi-Fi"
+                hint="Включён режим «Только по Wi-Fi». Подключитесь к Wi-Fi и повторите."
+                icon="wifi-outline"
+              />
+              <NeonButton label="Повторить" icon="refresh" onPress={retry} />
             </View>
           ) : null}
 
