@@ -1,10 +1,13 @@
 import { Ionicons } from '@/components/Icon';
-import { Link } from 'expo-router';
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
 import React, { type ReactNode } from 'react';
 import { StyleProp, Text, TextStyle, View, ViewStyle } from 'react-native';
 
 import { Equalizer, HazardStripe, ScalePressable, SheenFX } from '@/components/fx';
-import type { Track } from '@/data/catalog';
+import { fmtDuration } from '@/data/format';
+import type { Track } from '@/data/types';
+import { usePlayer } from '@/player/PlayerProvider';
 import { colors, display, font, weight } from '@/theme';
 
 /* ------------------------------------------------------------------- Kicker */
@@ -152,25 +155,56 @@ export function Chip({
 
 /* ---------------------------------------------------------------- TrackRow */
 
-export function TrackRow({ track, index, active }: { track: Track; index: number; active?: boolean }) {
+export function TrackRow({
+  track,
+  index,
+  active,
+  queue,
+}: {
+  track: Track;
+  index: number;
+  active?: boolean;
+  queue?: Track[];
+}) {
+  const { playTrack } = usePlayer();
+  const router = useRouter();
+
   return (
-    <Link href={{ pathname: '/player', params: { id: track.id } }} asChild>
-      <ScalePressable
-        accessibilityRole="button"
-        accessibilityLabel={`${track.artist}, ${track.title}`}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 12,
-          paddingVertical: 11,
-          paddingHorizontal: 12,
-          borderWidth: 1,
-          borderColor: active ? colors.accent : 'rgba(0,229,255,0.16)',
-          backgroundColor: active ? 'rgba(252,238,10,0.07)' : 'rgba(18,16,28,0.72)',
-          borderRadius: 6,
-          marginBottom: 8,
-        }}>
-        <View style={{ width: 22, alignItems: 'center' }}>
+    <ScalePressable
+      onPress={() => {
+        playTrack(track, queue ?? [track]);
+        router.push('/player');
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`${track.artist}, ${track.title}`}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingVertical: 11,
+        paddingHorizontal: 12,
+        borderWidth: 1,
+        borderColor: active ? colors.accent : 'rgba(0,229,255,0.16)',
+        backgroundColor: active ? 'rgba(252,238,10,0.07)' : 'rgba(18,16,28,0.72)',
+        borderRadius: 6,
+        marginBottom: 8,
+      }}>
+      {track.artwork ? (
+        <Image
+          source={track.artwork}
+          style={{ width: 40, height: 40, borderRadius: 4, backgroundColor: colors.surface }}
+          contentFit="cover"
+        />
+      ) : (
+        <View
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 4,
+            backgroundColor: 'rgba(0,229,255,0.12)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
           {active ? (
             <Equalizer bars={3} height={14} width={2} />
           ) : (
@@ -186,34 +220,35 @@ export function TrackRow({ track, index, active }: { track: Track; index: number
             </Text>
           )}
         </View>
-        <View style={{ flex: 1 }}>
-          <Text
-            numberOfLines={1}
-            style={{
-              fontFamily: display,
-              fontWeight: weight.bold,
-              fontSize: font.body + 1,
-              color: active ? colors.accent : colors.text,
-            }}>
-            {track.title}
-          </Text>
-          <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textDim, marginTop: 2 }}>
-            {track.artist} · {track.tag}
-          </Text>
-        </View>
+      )}
+      <View style={{ flex: 1 }}>
         <Text
+          numberOfLines={1}
           style={{
             fontFamily: display,
-            fontWeight: weight.regular,
-            fontSize: 12,
-            color: colors.textDim,
-            fontVariant: ['tabular-nums'],
+            fontWeight: weight.bold,
+            fontSize: font.body + 1,
+            color: active ? colors.accent : colors.text,
           }}>
-          {track.duration}
+          {track.title}
         </Text>
-        <Ionicons name="play" size={14} color={active ? colors.accent : colors.cyan} />
-      </ScalePressable>
-    </Link>
+        <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textDim, marginTop: 2 }}>
+          {track.artist}
+          {track.genre ? ` · ${track.genre}` : ''}
+        </Text>
+      </View>
+      <Text
+        style={{
+          fontFamily: display,
+          fontWeight: weight.regular,
+          fontSize: 12,
+          color: colors.textDim,
+          fontVariant: ['tabular-nums'],
+        }}>
+        {fmtDuration(track.durationSec)}
+      </Text>
+      <Ionicons name="play" size={14} color={active ? colors.accent : colors.cyan} />
+    </ScalePressable>
   );
 }
 
