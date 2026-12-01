@@ -1,0 +1,19 @@
+# EAS build archive uses this file instead of .gitignore.
+# .env is intentionally NOT excluded: EXPO_PUBLIC_* variables must be present
+# at bundle time, otherwise the built app shows the "client_id required" screen.
+# It is still excluded from git (see .gitignore).
+
+.git
+node_modules
+.expo
+dist
+web-build
+.export-test*
+.export-test
+.probe
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.tsbuildinfo
+.DS_Store
+docs

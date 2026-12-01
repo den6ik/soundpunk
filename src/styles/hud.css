@@ -1,0 +1,56 @@
+/* Hallmark · theme: cyberpunk edgerunners (by request) · built: soundpunk · redesign: full · genre: atmospheric · the ring is the caution yellow, the press is a 1px drop, both land at once */
+
+:root {
+  --color-bg: #07060b;
+  --color-bg-elevated: #0c0b14;
+  --color-surface: #12101c;
+  --color-accent: #fcee0a;
+  --color-accent-ink: #07060b;
+  --color-cyan: #00e5ff;
+  --color-pink: #ff2e88;
+  --color-text: #f2f1f7;
+  --color-muted: #8282a0;
+  --color-line: rgba(0, 229, 255, 0.25);
+  --color-focus: #fcee0a;
+  --color-focus-ink: #07060b;
+  caret-color: var(--color-cyan);
+}
+
+/* The caution-yellow ring, only for keyboard users. */
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* The press is a 1px drop and a slight dim — it lands with the ring. */
+:active {
+  transform: translateY(1px);
+  opacity: 0.92;
+}
+
+:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* F16: the browser's own surfaces take the palette too. */
+::selection {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+html {
+  scrollbar-color: var(--color-muted) var(--color-bg);
+  scrollbar-width: thin;
+  background: var(--color-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
