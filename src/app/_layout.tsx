@@ -69,6 +69,7 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="player" options={{ presentation: 'card', animation: 'slide_from_bottom' }} />
               <Stack.Screen name="settings" options={{ presentation: 'modal', animation: 'fade' }} />
+              <Stack.Screen name="licenses" options={{ presentation: 'modal', animation: 'fade' }} />
             </Stack>
           </PlayerProvider>
         </LibraryProvider>

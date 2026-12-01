@@ -1,11 +1,14 @@
 import { Ionicons } from '@/components/Icon';
+import Constants from 'expo-constants';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { ScrollView, Switch, Text, View } from 'react-native';
+import React from 'react';
+import { Alert, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackdropFX, HazardStripe, ScalePressable } from '@/components/fx';
-import { Chip, Kicker, ScreenTitle, SectionTitle } from '@/components/ui';
+import { Kicker, ScreenTitle, SectionTitle } from '@/components/ui';
+import { useSettings } from '@/settings/SettingsProvider';
 import { colors, display, font, weight } from '@/theme';
 
 function Row({
@@ -13,17 +16,17 @@ function Row({
   hint,
   value,
   onValueChange,
+  onPress,
   right,
-  children,
 }: {
   label: string;
   hint?: string;
   value?: boolean;
   onValueChange?: (v: boolean) => void;
+  onPress?: () => void;
   right?: React.ReactNode;
-  children?: React.ReactNode;
 }) {
-  return (
+  const row = (
     <View
       style={{
         flexDirection: 'row',
@@ -55,16 +58,32 @@ function Row({
       ) : null}
     </View>
   );
+
+  return onPress ? (
+    <ScalePressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+      {row}
+    </ScalePressable>
+  ) : (
+    row
+  );
 }
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const [glitch, setGlitch] = useState(true);
-  const [scan, setScan] = useState(true);
-  const [haptics, setHaptics] = useState(true);
-  const [wifiOnly, setWifiOnly] = useState(false);
-  const [quality, setQuality] = useState('Высокое');
-  const [theme, setTheme] = useState('Неон');
+  const { settings, setSetting } = useSettings();
+
+  const version = Constants.expoConfig?.version ?? '—';
+  const build = Constants.expoConfig?.ios?.buildNumber ?? Constants.expoConfig?.android?.versionCode;
+  const versionHint = build ? `Soundpunk ${version} · сборка ${build}` : `Soundpunk ${version}`;
+
+  const clearCache = async () => {
+    try {
+      await Promise.all([Image.clearMemoryCache(), Image.clearDiskCache()]);
+      Alert.alert('Кэш очищен', 'Обложки и миниатюры удалены.');
+    } catch {
+      Alert.alert('Не удалось', 'Кэш не очищен.');
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -99,31 +118,47 @@ export default function SettingsScreen() {
           </Text>
 
           <SectionTitle>ВОСПРОИЗВЕДЕНИЕ</SectionTitle>
-          <Row label="Качество потока" hint="Влияет на расход трафика">
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              {['Низкое', 'Высокое', 'LOSSLESS'].map((q) => (
-                <Chip key={q} label={q} active={quality === q} onPress={() => setQuality(q)} />
-              ))}
-            </View>
-          </Row>
-          <Row label="Только по Wi-Fi" hint="Не качать музыку через мобильную сеть" value={wifiOnly} onValueChange={setWifiOnly} />
-          <Row label="Плавные переходы" hint="Кроссфейд между треками 3 сек" value={haptics} onValueChange={setHaptics} right={undefined} />
+          <Row
+            label="Только по Wi-Fi"
+            hint="Не стримить через мобильную сеть"
+            value={settings.wifiOnly}
+            onValueChange={(v) => setSetting('wifiOnly', v)}
+          />
+          <Row
+            label="Автовоспроизведение"
+            hint="Включать следующий трек после окончания"
+            value={settings.autoplay}
+            onValueChange={(v) => setSetting('autoplay', v)}
+          />
 
           <SectionTitle>ОФОРМЛЕНИЕ</SectionTitle>
-          <Row label="Глитч-эффекты" hint="RGB-призраки и рывки заголовков" value={glitch} onValueChange={setGlitch} />
-          <Row label="Скан-линии" hint="CRT-развёртка на фоне экранов" value={scan} onValueChange={setScan} />
-          <Row label="Тема" hint="Палитра интерфейса">
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              {['Неон', 'Хазард', 'Нуар'].map((t) => (
-                <Chip key={t} label={t} active={theme === t} onPress={() => setTheme(t)} />
-              ))}
-            </View>
-          </Row>
+          <Row
+            label="Глитч-эффекты"
+            hint="RGB-призраки и рывки заголовков"
+            value={settings.glitch}
+            onValueChange={(v) => setSetting('glitch', v)}
+          />
+          <Row
+            label="Скан-линии"
+            hint="CRT-развёртка на фоне экранов"
+            value={settings.scan}
+            onValueChange={(v) => setSetting('scan', v)}
+          />
 
           <SectionTitle>СИСТЕМА</SectionTitle>
-          <Row label="Версия" hint="Soundpunk 2.0.77 · сборка 4511" right={<Kicker color={colors.textDim}>АКТУАЛЬНО</Kicker>} />
-          <Row label="Лицензии" hint="Открытые компоненты и шрифты" right={<Ionicons name="chevron-forward" size={16} color={colors.cyan} />} />
-          <Row label="Очистить кэш" hint="124 МБ загруженных обложек" right={<Ionicons name="trash-outline" size={16} color={colors.pink} />} />
+          <Row label="Версия" hint={versionHint} right={<Kicker color={colors.textDim}>АКТУАЛЬНО</Kicker>} />
+          <Row
+            label="Лицензии"
+            hint="Открытые компоненты и шрифты"
+            right={<Ionicons name="chevron-forward" size={16} color={colors.cyan} />}
+            onPress={() => router.push('/licenses')}
+          />
+          <Row
+            label="Очистить кэш"
+            hint="Обложки и миниатюры"
+            right={<Ionicons name="trash-outline" size={16} color={colors.pink} />}
+            onPress={clearCache}
+          />
 
           <HazardStripe height={6} style={{ marginTop: 18, opacity: 0.75 }} />
           <Kicker color={colors.textDim} style={{ marginTop: 10, textAlign: 'center' }}>
