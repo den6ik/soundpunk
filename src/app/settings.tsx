@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackdropFX, HazardStripe } from '@/components/fx';
+import { BackdropFX, HazardStripe, ScalePressable } from '@/components/fx';
 import { Chip, Kicker, ScreenTitle, SectionTitle } from '@/components/ui';
 import { colors, display, font, weight } from '@/theme';
 
@@ -75,7 +75,10 @@ export default function SettingsScreen() {
           showsVerticalScrollIndicator={false}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
             <ScreenTitle kicker="Панель управления" title="НАСТРОЙКИ" />
-            <View
+            <ScalePressable
+              onPress={() => router.back()}
+              accessibilityRole="button"
+              accessibilityLabel="Закрыть настройки"
               style={{
                 width: 38,
                 height: 38,
@@ -86,7 +89,7 @@ export default function SettingsScreen() {
                 justifyContent: 'center',
               }}>
               <Ionicons name="close" size={20} color={colors.cyan} />
-            </View>
+            </ScalePressable>
           </View>
           <Text
             onPress={() => router.back()}

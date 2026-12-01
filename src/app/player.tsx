@@ -173,12 +173,6 @@ export default function PlayerScreen() {
               </View>
             </View>
             <HeroGradient />
-            <GlitchTitle
-              text="2077"
-              style={{ fontFamily: display, fontWeight: weight.black, fontSize: 76, letterSpacing: 6 }}
-              color={colors.accent}
-              shift={3}
-            />
             <View
               style={{
                 position: 'absolute',
