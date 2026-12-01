@@ -1,70 +1,133 @@
-import { Ionicons } from '@/components/Icon';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackdropFX, Equalizer, GlitchTitle, HazardStripe, HeroGradient, PulseRings, ScalePressable } from '@/components/fx';
-import { Kicker, NeonButton } from '@/components/ui';
-import { featured, freshTracks } from '@/data/catalog';
+import { Ionicons } from '@/components/Icon';
+import {
+  BackdropFX,
+  Equalizer,
+  GlitchTitle,
+  HazardStripe,
+  HeroGradient,
+  PulseRings,
+  ScalePressable,
+} from '@/components/fx';
+import { Kicker, NeonButton, StatusCard } from '@/components/ui';
+import { getTrack } from '@/data/audius';
+import { fmtDuration, fmtPlays } from '@/data/format';
+import { useLibrary } from '@/library/LibraryProvider';
+import { usePlayer } from '@/player/PlayerProvider';
 import { colors, display, font, weight } from '@/theme';
 
-const QUEUE = freshTracks.slice(0, 3);
-
-function fmt(sec: number) {
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${String(s).padStart(2, '0')}`;
+function TopBar({ onBack, onSettings }: { onBack: () => void; onSettings: () => void }) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 14,
+      }}>
+      <ScalePressable
+        onPress={onBack}
+        accessibilityRole="button"
+        accessibilityLabel="Назад"
+        style={{ padding: 8, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(0,229,255,0.4)' }}>
+        <Ionicons name="chevron-down" size={20} color={colors.cyan} />
+      </ScalePressable>
+      <Kicker>СЕЙЧАС ИГРАЕТ</Kicker>
+      <ScalePressable
+        onPress={onSettings}
+        accessibilityRole="button"
+        accessibilityLabel="Настройки"
+        style={{ padding: 8, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(0,229,255,0.4)' }}>
+        <Ionicons name="ellipsis-horizontal" size={20} color={colors.cyan} />
+      </ScalePressable>
+    </View>
+  );
 }
 
 export default function PlayerScreen() {
   const router = useRouter();
-  const track = featured;
-  const total = 184; // 3:04
-  const [elapsed, setElapsed] = useState(46);
-  const [playing, setPlaying] = useState(true);
-  const [liked, setLiked] = useState(false);
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const {
+    current,
+    queue,
+    isPlaying,
+    isBuffering,
+    position,
+    duration,
+    hasError,
+    playTrack,
+    toggle,
+    seek,
+    next,
+    prev,
+  } = usePlayer();
+  const { isFavorite, toggleFavorite } = useLibrary();
+
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [barWidth, setBarWidth] = useState(0);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
-    if (!playing) return;
-    const id = setInterval(() => setElapsed((e) => (e + 1) % total), 1000);
-    return () => clearInterval(id);
-  }, [playing]);
+    let alive = true;
+    if (id && (!current || current.id !== id)) {
+      getTrack(id)
+        .then((t) => {
+          if (alive && t) playTrack(t, [t]);
+        })
+        .catch(() => {
+          if (alive) setLoadError(true);
+        });
+    }
+    return () => {
+      alive = false;
+    };
+  }, [id, current, playTrack]);
 
-  const pct = Math.min(1, elapsed / total);
+  if (!current) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <BackdropFX />
+        <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+          <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+            <TopBar onBack={() => router.back()} onSettings={() => router.push('/settings')} />
+            {loadError ? (
+              <StatusCard
+                title="Нет сигнала"
+                hint="Не удалось загрузить трек из Audius. Проверьте сеть и попробуйте снова."
+                icon="cloud-offline-outline"
+              />
+            ) : (
+              <StatusCard title="Загрузка" hint="Тянем трек из открытого каталога." icon="radio-outline" />
+            )}
+          </View>
+        </SafeAreaView>
+      </View>
+    );
+  }
+
+  const favorite = isFavorite(current.id);
+  const queueAfter = queue.filter((t) => t.id !== current.id);
+  const pct = duration > 0 ? Math.min(1, position / duration) : 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <BackdropFX />
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 28 }}
           showsVerticalScrollIndicator={false}>
-          {/* Top bar */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-            <ScalePressable
-              onPress={() => router.back()}
-              accessibilityRole="button"
-              accessibilityLabel="Назад"
-              style={{ padding: 8, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(0,229,255,0.4)' }}>
-              <Ionicons name="chevron-down" size={20} color={colors.cyan} />
-            </ScalePressable>
-            <Kicker>СЕЙЧАС ИГРАЕТ</Kicker>
-            <ScalePressable
-              onPress={() => router.push('/settings')}
-              accessibilityRole="button"
-              accessibilityLabel="Настройки"
-              style={{ padding: 8, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(0,229,255,0.4)' }}>
-              <Ionicons name="ellipsis-horizontal" size={20} color={colors.cyan} />
-            </ScalePressable>
-          </View>
+          <TopBar onBack={() => router.back()} onSettings={() => router.push('/settings')} />
 
           {/* Artwork */}
           <View
             style={{
               aspectRatio: 1,
-              // Cap the square so a wide desktop window does not push the
-              // transport controls far below the fold.
               width: '100%',
               maxWidth: 440,
               alignSelf: 'center',
@@ -77,8 +140,15 @@ export default function PlayerScreen() {
               justifyContent: 'center',
               marginBottom: 20,
             }}>
-            {/* Rings sit behind everything and never take layout space. */}
-            <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {current.artwork ? (
+              <Image source={current.artwork} style={StyleSheet.absoluteFill} contentFit="cover" />
+            ) : null}
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(7,6,11,0.35)' }]} />
+            <View
+              pointerEvents="none"
+              style={StyleSheet.absoluteFill}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants">
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
                 <PulseRings size={260} color={colors.cyan} count={3} />
                 <View style={StyleSheet.absoluteFill}>
@@ -86,7 +156,6 @@ export default function PlayerScreen() {
                 </View>
               </View>
             </View>
-            {/* Gradient sinks the rings, then the title paints above it. */}
             <HeroGradient />
             <GlitchTitle
               text="2077"
@@ -94,53 +163,74 @@ export default function PlayerScreen() {
               color={colors.accent}
               shift={3}
             />
-            <View style={{ position: 'absolute', bottom: 14, left: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Equalizer bars={9} height={22} color={playing ? colors.accent : colors.textDim} />
-              <Kicker color={playing ? colors.accent : colors.textDim}>{playing ? 'ВОСПРОИЗВЕДЕНИЕ' : 'ПАУЗА'}</Kicker>
+            <View
+              style={{
+                position: 'absolute',
+                bottom: 14,
+                left: 14,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+              }}>
+              <Equalizer bars={9} height={22} color={isPlaying ? colors.accent : colors.textDim} />
+              <Kicker color={isPlaying ? colors.accent : colors.textDim}>
+                {isBuffering ? 'БУФЕРИЗАЦИЯ' : isPlaying ? 'ВОСПРОИЗВЕДЕНИЕ' : 'ПАУЗА'}
+              </Kicker>
             </View>
           </View>
 
           {/* Title */}
           <View style={{ gap: 4, marginBottom: 16 }}>
-            <Kicker color={colors.pink}>{track.tag}</Kicker>
+            <Kicker color={colors.pink}>{current.genre || 'AUDIUS'}</Kicker>
             <GlitchTitle
-              text={track.title}
+              text={current.title}
               style={{ fontFamily: display, fontWeight: weight.black, fontSize: font.hero - 4, textTransform: 'uppercase' }}
               color={colors.text}
             />
             <Text style={{ fontSize: 14, color: colors.textDim }}>
-              {track.artist} · {track.plays} прослушиваний
+              {current.artist} · {fmtPlays(current.plays)} прослушиваний
             </Text>
           </View>
 
           {/* Progress */}
           <View style={{ marginBottom: 6 }}>
-            <View style={{ height: 6, backgroundColor: 'rgba(130,130,160,0.25)', borderRadius: 3, overflow: 'hidden' }}>
-              <View style={{ width: `${pct * 100}%`, height: '100%', backgroundColor: colors.accent }} />
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+            <Pressable
+              onPress={(e) => {
+                if (barWidth > 0 && duration > 0) seek((e.nativeEvent.locationX / barWidth) * duration);
+              }}
+              onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
+              accessibilityRole="adjustable"
+              accessibilityLabel="Перемотка"
+              style={{ height: 24, justifyContent: 'center' }}>
+              <View
+                style={{ height: 6, backgroundColor: 'rgba(130,130,160,0.25)', borderRadius: 3, overflow: 'hidden' }}>
+                <View style={{ width: `${pct * 100}%`, height: '100%', backgroundColor: colors.accent }} />
+              </View>
+            </Pressable>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
               <Text style={{ fontFamily: display, fontSize: 12, color: colors.cyan, fontVariant: ['tabular-nums'] }}>
-                {fmt(elapsed)}
+                {fmtDuration(position)}
               </Text>
               <Text style={{ fontFamily: display, fontSize: 12, color: colors.textDim, fontVariant: ['tabular-nums'] }}>
-                {fmt(total)}
+                {fmtDuration(duration)}
               </Text>
             </View>
           </View>
 
           {/* Transport */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 22, marginVertical: 14 }}>
+          <View
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 22, marginVertical: 14 }}>
             <ScalePressable
-              onPress={() => setElapsed(0)}
+              onPress={prev}
               accessibilityRole="button"
               accessibilityLabel="Предыдущий трек"
               style={{ padding: 10 }}>
               <Ionicons name="play-skip-back" size={26} color={colors.cyan} />
             </ScalePressable>
             <ScalePressable
-              onPress={() => setPlaying((p) => !p)}
+              onPress={toggle}
               accessibilityRole="button"
-              accessibilityLabel={playing ? 'Пауза' : 'Играть'}
+              accessibilityLabel={isPlaying ? 'Пауза' : 'Играть'}
               style={{
                 width: 68,
                 height: 68,
@@ -156,10 +246,10 @@ export default function PlayerScreen() {
                 shadowOffset: { width: 0, height: 0 },
                 elevation: 12,
               }}>
-              <Ionicons name={playing ? 'pause' : 'play'} size={30} color={colors.accentInk} />
+              <Ionicons name={isPlaying ? 'pause' : 'play'} size={30} color={colors.accentInk} />
             </ScalePressable>
             <ScalePressable
-              onPress={() => setElapsed(0)}
+              onPress={next}
               accessibilityRole="button"
               accessibilityLabel="Следующий трек"
               style={{ padding: 10 }}>
@@ -167,71 +257,97 @@ export default function PlayerScreen() {
             </ScalePressable>
           </View>
 
+          {hasError ? (
+            <View style={{ marginBottom: 16 }}>
+              <StatusCard
+                title="Ошибка воспроизведения"
+                hint="Трек не загрузился. Попробуйте ещё раз."
+                icon="warning-outline"
+              />
+            </View>
+          ) : null}
+
           {/* Actions */}
           <View style={{ flexDirection: 'row', gap: 10, marginBottom: 20 }}>
             <NeonButton
-              label={liked ? 'В избранном' : 'В избранное'}
+              label={favorite ? 'В избранном' : 'В избранное'}
               icon="heart"
-              variant={liked ? 'solid' : 'ghost'}
+              variant={favorite ? 'solid' : 'ghost'}
               compact
-              onPress={() => setLiked((v) => !v)}
+              onPress={() => toggleFavorite(current)}
               style={{ flex: 1 }}
             />
-            <NeonButton label="Очередь" icon="list" variant="ghost" compact onPress={() => {}} style={{ flex: 1 }} />
-            <NeonButton label="Поделиться" icon="share-outline" variant="ghost" compact onPress={() => {}} style={{ flex: 1 }} />
-          </View>
-
-          {/* Preview notice */}
-          <View
-            style={{
-              borderWidth: 1,
-              borderColor: 'rgba(255,46,136,0.5)',
-              backgroundColor: 'rgba(255,46,136,0.08)',
-              borderRadius: 6,
-              padding: 12,
-              marginBottom: 20,
-              gap: 4,
-            }}>
-            <Kicker color={colors.pink}>ОГРАНИЧЕНИЕ ВЕЩАНИЯ</Kicker>
-            <Text style={{ fontSize: 13, color: colors.textDim }}>Только превью: 30 секунд</Text>
-            <HazardStripe height={4} style={{ marginTop: 6, opacity: 0.7 }} />
+            <NeonButton
+              label="Очередь"
+              icon="list"
+              variant="ghost"
+              compact
+              onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
+              style={{ flex: 1 }}
+            />
+            <NeonButton
+              label="Поделиться"
+              icon="share-outline"
+              variant="ghost"
+              compact
+              onPress={() => {
+                Share.share({ message: `https://audius.co${current.permalink}` }).catch(() => {});
+              }}
+              style={{ flex: 1 }}
+            />
           </View>
 
           {/* Queue */}
           <Kicker style={{ marginBottom: 10 }}>ДАЛЕЕ В ОЧЕРЕДИ</Kicker>
-          {QUEUE.map((t, i) => (
-            <View
-              key={t.id}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 10,
-                paddingVertical: 9,
-                paddingHorizontal: 12,
-                borderWidth: 1,
-                borderColor: 'rgba(0,229,255,0.16)',
-                backgroundColor: 'rgba(18,16,28,0.72)',
-                borderRadius: 6,
-                marginBottom: 8,
-              }}>
-              <Text style={{ fontFamily: display, fontWeight: weight.bold, fontSize: 12, color: colors.textDim, width: 20 }}>
-                {String(i + 1).padStart(2, '0')}
-              </Text>
-              <View style={{ flex: 1 }}>
+          {queueAfter.length ? (
+            queueAfter.map((t, i) => (
+              <ScalePressable
+                key={t.id}
+                onPress={() => playTrack(t, queue)}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.artist}, ${t.title}`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  paddingVertical: 9,
+                  paddingHorizontal: 12,
+                  borderWidth: 1,
+                  borderColor: 'rgba(0,229,255,0.16)',
+                  backgroundColor: 'rgba(18,16,28,0.72)',
+                  borderRadius: 6,
+                  marginBottom: 8,
+                }}>
                 <Text
-                  numberOfLines={1}
-                  style={{ fontFamily: display, fontWeight: weight.bold, fontSize: font.body, color: colors.text }}>
-                  {t.title}
+                  style={{ fontFamily: display, fontWeight: weight.bold, fontSize: 12, color: colors.textDim, width: 20 }}>
+                  {String(i + 1).padStart(2, '0')}
                 </Text>
-                <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textDim }}>
-                  {t.artist}
+                <View style={{ flex: 1 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{ fontFamily: display, fontWeight: weight.bold, fontSize: font.body, color: colors.text }}>
+                    {t.title}
+                  </Text>
+                  <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textDim }}>
+                    {t.artist}
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    fontFamily: display,
+                    fontSize: 12,
+                    color: colors.textDim,
+                    fontVariant: ['tabular-nums'],
+                  }}>
+                  {fmtDuration(t.durationSec)}
                 </Text>
-              </View>
-              <Text style={{ fontFamily: display, fontSize: 12, color: colors.textDim, fontVariant: ['tabular-nums'] }}>
-                {t.duration}
-              </Text>
-            </View>
-          ))}
+              </ScalePressable>
+            ))
+          ) : (
+            <Text style={{ fontSize: 13, color: colors.textDim }}>Очередь пуста.</Text>
+          )}
+
+          <HazardStripe height={4} style={{ marginTop: 20, opacity: 0.5 }} />
         </ScrollView>
       </SafeAreaView>
     </View>
