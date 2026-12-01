@@ -1,6 +1,5 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -9,6 +8,7 @@ import { useColorScheme } from 'react-native';
 import '@/styles/hud.css';
 
 import { LibraryProvider } from '@/library/LibraryProvider';
+import { PlayerProvider } from '@/player/PlayerProvider';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -58,15 +58,17 @@ export default function RootLayout() {
     <ThemeProvider value={scheme === 'dark' ? navTheme : lightNavTheme}>
       <StatusBar style="light" />
       <LibraryProvider>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.bg },
-          }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="player" options={{ presentation: 'card', animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="settings" options={{ presentation: 'modal', animation: 'fade' }} />
-        </Stack>
+        <PlayerProvider>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.bg },
+            }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="player" options={{ presentation: 'card', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="settings" options={{ presentation: 'modal', animation: 'fade' }} />
+          </Stack>
+        </PlayerProvider>
       </LibraryProvider>
     </ThemeProvider>
   );

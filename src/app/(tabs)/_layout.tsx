@@ -1,12 +1,15 @@
 import { Ionicons } from '@/components/Icon';
+import { MiniPlayer } from '@/components/MiniPlayer';
 import { Tabs } from 'expo-router/js-tabs';
 import React from 'react';
+import { View } from 'react-native';
 
-import { colors, display, font, weight } from '@/theme';
+import { colors, display, font } from '@/theme';
 
 export default function TabsLayout() {
   return (
-    <Tabs
+    <View style={{ flex: 1 }}>
+      <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.accent,
@@ -57,6 +60,8 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => <Ionicons name="heart" size={size} color={String(color ?? colors.textDim)} />,
         }}
       />
-    </Tabs>
+      </Tabs>
+      <MiniPlayer />
+    </View>
   );
 }
