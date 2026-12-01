@@ -21,6 +21,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { useSettings } from '@/settings/SettingsProvider';
 import { colors, display, weight } from '@/theme';
 
 /* ---------------------------------------------------------------- Equalizer */
@@ -135,11 +136,13 @@ type GlitchTitleProps = {
  * The ghost layer is decorative: it never takes pointer events.
  */
 export function GlitchTitle({ text, style, color = colors.text, shift = 2 }: GlitchTitleProps) {
+  const { settings } = useSettings();
   const jx = useSharedValue(0);
   const jy = useSharedValue(0);
   const flick = useSharedValue(0);
 
   useEffect(() => {
+    if (!settings.glitch) return;
     jx.value = withRepeat(
       withSequence(
         withTiming(-shift, { duration: 55 }),
@@ -172,7 +175,7 @@ export function GlitchTitle({ text, style, color = colors.text, shift = 2 }: Gli
       -1,
       false,
     );
-  }, [flick, jx, jy, shift]);
+  }, [flick, jx, jy, shift, settings.glitch]);
 
   const cyanStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: jx.value }, { translateY: jy.value }],
@@ -182,6 +185,14 @@ export function GlitchTitle({ text, style, color = colors.text, shift = 2 }: Gli
     transform: [{ translateX: -jx.value }, { translateY: -jy.value }],
     opacity: flick.value * 0.85,
   }));
+
+  if (!settings.glitch) {
+    return (
+      <Text style={[styles.glitchBase, style, { color }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {text}
+      </Text>
+    );
+  }
 
   return (
     <View>
@@ -208,12 +219,14 @@ export function GlitchTitle({ text, style, color = colors.text, shift = 2 }: Gli
  * Always pointer-events none — it sits under (or over) content decoratively.
  */
 export function BackdropFX({ bands = 14 }: { bands?: number }) {
+  const { settings } = useSettings();
   const sweep = useSharedValue(0);
   const [height, setHeight] = useState(900);
 
   useEffect(() => {
+    if (!settings.scan) return;
     sweep.value = withRepeat(withTiming(1, { duration: 5200, easing: Easing.linear }), -1, false);
-  }, [sweep]);
+  }, [sweep, settings.scan]);
 
   const sweepStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: sweep.value * height }],
@@ -224,24 +237,28 @@ export function BackdropFX({ bands = 14 }: { bands?: number }) {
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={onLayout} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={StyleSheet.absoluteFill}>
-        {Array.from({ length: bands }, (_, i) => (
-          <View
-            key={i}
-            style={{
-              flex: 1,
-              backgroundColor: i % 2 === 0 ? 'rgba(0,229,255,0.016)' : 'transparent',
-            }}
+      {settings.scan ? (
+        <>
+          <View style={StyleSheet.absoluteFill}>
+            {Array.from({ length: bands }, (_, i) => (
+              <View
+                key={i}
+                style={{
+                  flex: 1,
+                  backgroundColor: i % 2 === 0 ? 'rgba(0,229,255,0.016)' : 'transparent',
+                }}
+              />
+            ))}
+          </View>
+          <Animated.View
+            style={[
+              { position: 'absolute', left: 0, right: 0, top: 0, height: 2, backgroundColor: colors.cyan },
+              sweepStyle,
+            ]}
           />
-        ))}
-      </View>
+        </>
+      ) : null}
       <View style={[StyleSheet.absoluteFill, { borderWidth: 64, borderColor: 'rgba(7,6,11,0.6)' }]} />
-      <Animated.View
-        style={[
-          { position: 'absolute', left: 0, right: 0, top: 0, height: 2, backgroundColor: colors.cyan },
-          sweepStyle,
-        ]}
-      />
     </View>
   );
 }
