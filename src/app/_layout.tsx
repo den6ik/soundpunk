@@ -8,6 +8,7 @@ import { useColorScheme } from 'react-native';
 
 import '@/styles/hud.css';
 
+import { LibraryProvider } from '@/library/LibraryProvider';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -56,15 +57,17 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={scheme === 'dark' ? navTheme : lightNavTheme}>
       <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.bg },
-        }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="player" options={{ presentation: 'card', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="settings" options={{ presentation: 'modal', animation: 'fade' }} />
-      </Stack>
+      <LibraryProvider>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.bg },
+          }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="player" options={{ presentation: 'card', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="settings" options={{ presentation: 'modal', animation: 'fade' }} />
+        </Stack>
+      </LibraryProvider>
     </ThemeProvider>
   );
 }
