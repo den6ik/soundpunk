@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { streamUrlFor } from '@/data/audius';
 import type { Track } from '@/data/types';
+import { startOrUpdate, stop } from '@/live-activity';
 import { useLibrary } from '@/library/LibraryProvider';
 import { shouldBlockForWifi } from '@/player/network-policy';
 import { useSettings } from '@/settings/SettingsProvider';
@@ -39,6 +40,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [index, setIndex] = useState(0);
   const [blocked, setBlocked] = useState(false);
   const requestRef = useRef(0);
+
+  const duration = status.duration > 0 ? status.duration : (current?.durationSec ?? 0);
+  const positionTick = Math.floor(status.currentTime);
 
   useEffect(() => {
     setAudioModeAsync({
@@ -107,8 +111,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const next = useCallback(() => {
     if (index < queue.length - 1) loadAt(index + 1, queue);
-    else player.pause();
-  }, [index, loadAt, player, queue]);
+    else {
+      if (current) stop(current, status.currentTime, duration);
+      player.pause();
+    }
+  }, [current, duration, index, loadAt, player, queue, status.currentTime]);
 
   const previousTrack = useCallback(() => {
     if (index > 0) loadAt(index - 1, queue);
@@ -156,6 +163,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [current, player]);
 
+  useEffect(() => {
+    if (!current) return;
+    startOrUpdate(current, positionTick, duration, status.playing);
+  }, [current, duration, positionTick, status.playing]);
+
   const value = useMemo<PlayerContextValue>(
     () => ({
       current,
@@ -163,7 +175,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       isPlaying: status.playing,
       isBuffering: status.isBuffering,
       position: status.currentTime,
-      duration: status.duration > 0 ? status.duration : (current?.durationSec ?? 0),
+      duration,
       hasError: !!status.error,
       blocked,
       playTrack,
@@ -180,8 +192,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       status.playing,
       status.isBuffering,
       status.currentTime,
-      status.duration,
       status.error,
+      duration,
       blocked,
       playTrack,
       toggle,
