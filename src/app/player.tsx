@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Ionicons } from '@/components/Icon';
@@ -19,6 +20,7 @@ import { getTrack } from '@/data/audius';
 import { fmtDuration, fmtPlays } from '@/data/format';
 import { useLibrary } from '@/library/LibraryProvider';
 import { usePlayer } from '@/player/PlayerProvider';
+import { resolveSwipe } from '@/player/swipe';
 import { colors, display, font, weight } from '@/theme';
 
 function TopBar({ onBack, onSettings }: { onBack: () => void; onSettings: () => void }) {
@@ -66,6 +68,7 @@ export default function PlayerScreen() {
     seek,
     next,
     prev,
+    previousTrack,
     retry,
   } = usePlayer();
   const { isFavorite, toggleFavorite } = useLibrary();
@@ -132,6 +135,13 @@ export default function PlayerScreen() {
   const queueAfter = currentIndex >= 0 ? queue.slice(currentIndex + 1) : queue.filter((t) => t.id !== current.id);
   const pct = duration > 0 ? Math.min(1, position / duration) : 0;
 
+  const swipe = Gesture.Pan().runOnJS(true).onEnd((e) => {
+    const action = resolveSwipe(e.translationX, e.translationY);
+    if (action === 'next') next();
+    else if (action === 'prev') previousTrack();
+    else if (action === 'dismiss') router.back();
+  });
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <BackdropFX />
@@ -143,9 +153,10 @@ export default function PlayerScreen() {
           <TopBar onBack={() => router.back()} onSettings={() => router.push('/settings')} />
 
           {/* Artwork */}
-          <View
-            style={{
-              aspectRatio: 1,
+          <GestureDetector gesture={swipe}>
+            <View
+              style={{
+                aspectRatio: 1,
               width: '100%',
               maxWidth: 440,
               alignSelf: 'center',
@@ -189,7 +200,8 @@ export default function PlayerScreen() {
                 {isBuffering ? 'БУФЕРИЗАЦИЯ' : isPlaying ? 'ВОСПРОИЗВЕДЕНИЕ' : 'ПАУЗА'}
               </Kicker>
             </View>
-          </View>
+            </View>
+          </GestureDetector>
 
           {/* Title */}
           <View style={{ gap: 4, marginBottom: 16 }}>

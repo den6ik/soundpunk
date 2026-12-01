@@ -1,5 +1,6 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useFonts } from 'expo-font';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -56,24 +57,26 @@ export default function RootLayout() {
   // Render immediately: blocking hydration until fonts load lets client-only
   // state (icon faces already loaded) diverge from the server HTML.
   return (
-    <ThemeProvider value={scheme === 'dark' ? navTheme : lightNavTheme}>
-      <StatusBar style="light" />
-      <SettingsProvider>
-        <LibraryProvider>
-          <PlayerProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.bg },
-              }}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="player" options={{ presentation: 'card', animation: 'slide_from_bottom' }} />
-              <Stack.Screen name="settings" options={{ presentation: 'modal', animation: 'fade' }} />
-              <Stack.Screen name="licenses" options={{ presentation: 'modal', animation: 'fade' }} />
-            </Stack>
-          </PlayerProvider>
-        </LibraryProvider>
-      </SettingsProvider>
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={scheme === 'dark' ? navTheme : lightNavTheme}>
+        <StatusBar style="light" />
+        <SettingsProvider>
+          <LibraryProvider>
+            <PlayerProvider>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.bg },
+                }}>
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="player" options={{ presentation: 'card', animation: 'slide_from_bottom' }} />
+                <Stack.Screen name="settings" options={{ presentation: 'modal', animation: 'fade' }} />
+                <Stack.Screen name="licenses" options={{ presentation: 'modal', animation: 'fade' }} />
+              </Stack>
+            </PlayerProvider>
+          </LibraryProvider>
+        </SettingsProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
