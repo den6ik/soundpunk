@@ -4,7 +4,7 @@
 
 ## Скачать APK
 
-Готовый Android-APK: [cyberpunk.apk](https://github.com/den6ik/soundpunk/releases/download/v2.0.0/cyberpunk.apk) (99.8 MB, релиз [v2.0.0](https://github.com/den6ik/soundpunk/releases/tag/v2.0.0)). Подписан preview-ключом EAS — для внутреннего тестирования, не для Google Play.
+Готовый Android-APK: [cyberpunk.apk](https://github.com/den6ik/soundpunk/releases/download/v2.0.0/cyberpunk.apk) (99.8 MB, релиз [v2.0.0](https://github.com/den6ik/soundpunk/releases/tag/v2.0.0)).
 
 ## Возможности
 
@@ -113,8 +113,6 @@ npm run lint
 Юнит-тесты покрывают маппинг SoundCloud-ответов, выбор транскодинга, жанры, историю/хранилище, настройки и сетевую политику.
 
 ## Ограничения
-
-- Нет официального API-ключа: `client_id` может протухнуть в любой момент.
 - Нет плейлистов, загрузки и лайков на стороне SoundCloud — только чтение каталога.
 - Часть треков доступна только как 30-секундный фрагмент (`SNIP`).
 - Музыка принадлежит артистам и правообладателям; приложение не размещает аудио.
