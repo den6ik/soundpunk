@@ -19,7 +19,7 @@ const LICENSES = [
     url: 'https://github.com/software-mansion-labs/expo-live-activity',
   },
   { name: 'Tektur', license: 'SIL OFL 1.1', url: 'https://fonts.google.com/specimen/Tektur' },
-  { name: 'Audius', license: 'Открытый каталог', url: 'https://audius.co' },
+  { name: 'SoundCloud', license: 'Публичный веб-каталог', url: 'https://soundcloud.com' },
 ];
 
 export default function LicensesScreen() {
@@ -84,7 +84,7 @@ export default function LicensesScreen() {
 
           <HazardStripe height={6} style={{ marginTop: 18, opacity: 0.75 }} />
           <Kicker color={colors.textDim} style={{ marginTop: 10, textAlign: 'center' }}>
-            SOUNDPUNK · AUDIUS · ОТКРЫТЫЙ КАТАЛОГ
+            SOUNDPUNK · SOUNDCLOUD · ОТКРЫТЫЙ КАТАЛОГ
           </Kicker>
         </ScrollView>
       </SafeAreaView>

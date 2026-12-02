@@ -1,5 +1,7 @@
 # Soundpunk → Audius Playback Implementation Plan
 
+> **Исторический документ.** Приложение переведено с Audius на публичный каталог SoundCloud; актуальное описание — в [README](../../../README.md), интеграция — в `src/data/soundcloud.ts`. План оставлен как запись раннего решения.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Turn the static Soundpunk mockup into a working player that streams real free tracks from the Audius public API across Home, Search, Library and Player.

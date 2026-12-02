@@ -46,6 +46,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "build:web": "expo export --platform web",
+    "sc:client-id": "node ./scripts/get-client-id.mjs",
     "test": "node --test src"
   },
   "private": true

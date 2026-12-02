@@ -5,35 +5,29 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackdropFX, ScanSweep } from '@/components/fx';
 import { Chip, Kicker, NeonButton, ScreenTitle, StatusCard, TrackRow } from '@/components/ui';
-import { getTrending, searchTracks } from '@/data/audius';
 import { searchParamsToRequest } from '@/data/search-request';
+import { describeError, getTrending, searchTracks } from '@/data/soundcloud';
 import type { Track } from '@/data/types';
 import { colors, display, weight } from '@/theme';
 
 const FILTERS = ['Всё', 'Треки', 'Артисты'] as const;
 type Filter = (typeof FILTERS)[number];
 
-type LoadState = { status: 'loading' | 'error' | 'ready'; tracks: Track[] };
+type LoadState = { status: 'loading' | 'error' | 'ready'; tracks: Track[]; hint?: string };
 
 export default function SearchScreen() {
-  const {
-    label: paramLabel,
-    genre: paramGenre,
-    query: paramQuery,
-  } = useLocalSearchParams<{ label?: string; genre?: string; query?: string }>();
-  const initial = searchParamsToRequest({ label: paramLabel, genre: paramGenre, query: paramQuery });
+  const { label: paramLabel, query: paramQuery } = useLocalSearchParams<{ label?: string; query?: string }>();
+  const initial = searchParamsToRequest({ label: paramLabel, query: paramQuery });
   const [query, setQuery] = useState(initial.query);
-  const [genre, setGenre] = useState(initial.genre);
   const [filter, setFilter] = useState<Filter>('Всё');
   const [nonce, setNonce] = useState(0);
   const [state, setState] = useState<LoadState>({ status: 'loading', tracks: [] });
 
   /* eslint-disable react-hooks/set-state-in-effect -- seed local input from route params */
   useEffect(() => {
-    const req = searchParamsToRequest({ label: paramLabel, genre: paramGenre, query: paramQuery });
-    setGenre(req.genre);
+    const req = searchParamsToRequest({ label: paramLabel, query: paramQuery });
     setQuery(req.query);
-  }, [paramLabel, paramGenre, paramQuery]);
+  }, [paramLabel, paramQuery]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
@@ -42,21 +36,21 @@ export default function SearchScreen() {
       if (!alive) return;
       setState((s) => ({ status: 'loading', tracks: s.tracks }));
       try {
-        const tracks = query.trim() || genre ? await searchTracks(query, { genre }) : await getTrending(20);
+        const tracks = query.trim() ? await searchTracks(query) : await getTrending(20);
         if (alive) setState({ status: 'ready', tracks });
-      } catch {
-        if (alive) setState({ status: 'error', tracks: [] });
+      } catch (error) {
+        if (alive) setState({ status: 'error', tracks: [], hint: describeError(error) });
       }
     }, 350);
     return () => {
       alive = false;
       clearTimeout(id);
     };
-  }, [query, genre, nonce]);
+  }, [query, nonce]);
 
   const artists = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const t of state.tracks) counts.set(t.artist, (counts.get(t.artist) ?? 0) + 1);
+    for (const track of state.tracks) counts.set(track.artist, (counts.get(track.artist) ?? 0) + 1);
     return Array.from(counts.entries());
   }, [state.tracks]);
 
@@ -96,6 +90,9 @@ export default function SearchScreen() {
                 fontWeight: weight.regular,
                 fontSize: 15,
               }}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
               accessibilityLabel="Строка поиска"
             />
             <ScanSweep duration={3600} />
@@ -110,16 +107,14 @@ export default function SearchScreen() {
             </View>
           </ScrollView>
 
-          {genre ? (
+          {query.trim() ? (
             <View style={{ flexDirection: 'row', marginBottom: 12 }}>
-              <Chip label={`ЖАНР · ${genre}`} active onPress={() => setGenre('')} />
+              <Chip label={`ПОИСК · ${query.trim()}`} active onPress={() => setQuery('')} />
             </View>
           ) : null}
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
-            <Kicker>
-              {query.trim() || genre ? `РЕЗУЛЬТАТЫ · ${state.tracks.length}` : 'РЕКОМЕНДУЕМ СЕЙЧАС'}
-            </Kicker>
+            <Kicker>{query.trim() ? `РЕЗУЛЬТАТЫ · ${state.tracks.length}` : 'РЕКОМЕНДУЕМ СЕЙЧАС'}</Kicker>
             <Kicker color={colors.textDim}>{filter}</Kicker>
           </View>
 
@@ -129,7 +124,7 @@ export default function SearchScreen() {
             <View style={{ gap: 10 }}>
               <StatusCard
                 title="Нет сигнала"
-                hint="Не удалось связаться с Audius. Проверьте сеть и попробуйте снова."
+                hint={state.hint ?? 'Не удалось связаться с SoundCloud. Проверьте сеть и попробуйте снова.'}
                 icon="cloud-offline-outline"
               />
               <NeonButton label="Повторить" icon="refresh" onPress={() => setNonce((n) => n + 1)} />
@@ -138,7 +133,14 @@ export default function SearchScreen() {
             artists.length ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {artists.map(([artist, count]) => (
-                  <Chip key={artist} label={`${artist} · ${count}`} onPress={() => setQuery(artist)} />
+                  <Chip
+                    key={artist}
+                    label={`${artist} · ${count}`}
+                    onPress={() => {
+                      setQuery(artist);
+                      setFilter('Всё');
+                    }}
+                  />
                 ))}
               </View>
             ) : (

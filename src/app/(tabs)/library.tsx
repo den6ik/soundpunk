@@ -131,15 +131,7 @@ export default function LibraryScreen() {
                     />
                   );
                 }
-                return list.map((t, i) => (
-                  <TrackRow
-                    key={t.id}
-                    track={t}
-                    index={i}
-                    queue={list}
-                    active={tab === 'Избранное' && i === 0}
-                  />
-                ));
+                return list.map((t, i) => <TrackRow key={t.id} track={t} index={i} queue={list} />);
               })()}
             </>
           )}

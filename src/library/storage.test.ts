@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTracks, serializeTracks } from './storage.ts';
+
 import type { Track } from '../data/types.ts';
+import { parseTracks, serializeTracks } from './storage.ts';
 
 const one: Track = {
   id: 'a',
@@ -11,7 +12,7 @@ const one: Track = {
   plays: 0,
   genre: '',
   permalink: '',
-  streamUrl: '',
+  source: 'soundcloud',
 };
 
 test('parseTracks returns [] for null or corrupt json', () => {
@@ -22,9 +23,13 @@ test('parseTracks returns [] for null or corrupt json', () => {
 
 test('parseTracks drops entries without id/title', () => {
   assert.deepEqual(
-    parseTracks('[{"id":"a","title":"A"},{"foo":1}]').map((t) => t.id),
+    parseTracks('[{"id":"a","title":"A","source":"soundcloud"},{"foo":1}]').map((t) => t.id),
     ['a'],
   );
+});
+
+test('parseTracks drops legacy entries without a SoundCloud source', () => {
+  assert.deepEqual(parseTracks('[{"id":"abc","title":"Old audius track"}]'), []);
 });
 
 test('serializeTracks round-trips', () => {

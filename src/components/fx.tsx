@@ -188,7 +188,7 @@ export function GlitchTitle({ text, style, color = colors.text, shift = 2 }: Gli
 
   if (!settings.glitch) {
     return (
-      <Text style={[styles.glitchBase, style, { color }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Text style={[styles.glitchBase, style, { color }]}>
         {text}
       </Text>
     );
@@ -196,16 +196,19 @@ export function GlitchTitle({ text, style, color = colors.text, shift = 2 }: Gli
 
   return (
     <View>
-      <Text
-        style={[styles.glitchBase, style, { color }]}
+      <Text style={[styles.glitchBase, style, { color }]}>{text}</Text>
+      <Animated.View
+        pointerEvents="none"
         accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants">
-        {text}
-      </Text>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glitchLayer, cyanStyle]}>
+        importantForAccessibility="no-hide-descendants"
+        style={[StyleSheet.absoluteFill, styles.glitchLayer, cyanStyle]}>
         <Text style={[styles.glitchBase, style, { color: colors.cyan }]}>{text}</Text>
       </Animated.View>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glitchLayer, pinkStyle]}>
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[StyleSheet.absoluteFill, styles.glitchLayer, pinkStyle]}>
         <Text style={[styles.glitchBase, style, { color: colors.pink }]}>{text}</Text>
       </Animated.View>
     </View>
@@ -271,23 +274,30 @@ type ScalePressableProps = PressableProps & {
 };
 
 /** Pressable that lands the press: quick 1px-equivalent squash, like a hard key. */
-export function ScalePressable({ children, style, scaleTo = 0.97, ...rest }: ScalePressableProps) {
+export function ScalePressable({
+  children,
+  style,
+  scaleTo = 0.97,
+  onPressIn,
+  onPressOut,
+  ...rest
+}: ScalePressableProps) {
   const s = useSharedValue(1);
 
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
 
   return (
     <Pressable
+      {...rest}
       onPressIn={(e) => {
         s.value = withTiming(scaleTo, { duration: 80, easing: Easing.out(Easing.quad) });
-        rest.onPressIn?.(e);
+        onPressIn?.(e);
       }}
       onPressOut={(e) => {
         s.value = withTiming(1, { duration: 150, easing: Easing.out(Easing.back(1.6)) });
-        rest.onPressOut?.(e);
+        onPressOut?.(e);
       }}
-      style={[style, animated] as StyleProp<ViewStyle>}
-      {...rest}>
+      style={[style, animated] as StyleProp<ViewStyle>}>
       {children as React.ReactNode}
     </Pressable>
   );

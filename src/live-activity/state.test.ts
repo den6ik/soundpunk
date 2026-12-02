@@ -11,7 +11,7 @@ const track: Track = {
   plays: 0,
   genre: 'Electronic',
   permalink: '',
-  streamUrl: '',
+  source: 'soundcloud',
 };
 
 test('progress is clamped and safe for zero duration', () => {

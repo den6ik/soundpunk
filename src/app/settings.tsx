@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackdropFX, HazardStripe, ScalePressable } from '@/components/fx';
 import { Kicker, ScreenTitle, SectionTitle } from '@/components/ui';
+import { clearCache as clearCatalogCache } from '@/data/soundcloud';
 import { useSettings } from '@/settings/SettingsProvider';
 import { colors, display, font, weight } from '@/theme';
 
@@ -78,8 +79,9 @@ export default function SettingsScreen() {
 
   const clearCache = async () => {
     try {
+      clearCatalogCache();
       await Promise.all([Image.clearMemoryCache(), Image.clearDiskCache()]);
-      Alert.alert('Кэш очищен', 'Обложки и миниатюры удалены.');
+      Alert.alert('Кэш очищен', 'Обложки и данные каталога удалены.');
     } catch {
       Alert.alert('Не удалось', 'Кэш не очищен.');
     }

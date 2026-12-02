@@ -1,13 +1,20 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Network from 'expo-network';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { streamUrlFor } from '@/data/audius';
+import { describeError, invalidateStream, resolveStreamUrl } from '@/data/soundcloud';
 import type { Track } from '@/data/types';
 import { startOrUpdate, stop } from '@/live-activity';
 import { useLibrary } from '@/library/LibraryProvider';
 import { shouldBlockForWifi } from '@/player/network-policy';
 import { useSettings } from '@/settings/SettingsProvider';
+
+/**
+ * Локскрин-контролы включаем только в нативной сборке: в Expo Go сервиса
+ * AudioControlsService нет, и вызов даёт красный LogBox.
+ */
+const LOCKSCREEN_ENABLED = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
 type PlayerContextValue = {
   current: Track | null;
@@ -17,6 +24,7 @@ type PlayerContextValue = {
   position: number;
   duration: number;
   hasError: boolean;
+  errorMessage: string | null;
   blocked: boolean;
   playTrack: (track: Track, queue?: Track[]) => void;
   toggle: () => void;
@@ -39,7 +47,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<Track[]>([]);
   const [index, setIndex] = useState(0);
   const [blocked, setBlocked] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const requestRef = useRef(0);
+  /** One re-resolve per track when a signed CDN URL expires. */
+  const retriedRef = useRef<{ id: string; count: number } | null>(null);
 
   const duration = status.duration > 0 ? status.duration : (current?.durationSec ?? 0);
   const positionTick = Math.floor(status.currentTime);
@@ -56,10 +67,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     async (i: number, q: Track[]) => {
       const track = q[i];
       if (!track) return;
+
       const req = ++requestRef.current;
       setQueue(q);
       setIndex(i);
       setCurrent(track);
+      setErrorMessage(null);
 
       if (settings.wifiOnly) {
         try {
@@ -77,13 +90,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       if (req !== requestRef.current) return;
       setBlocked(false);
+
       try {
-        player.replace(streamUrlFor(track.id));
+        // SoundCloud stream URLs are signed and short-lived: resolve on play,
+        // never store the CDN URL in the library.
+        const uri = await resolveStreamUrl(track.id);
+        if (req !== requestRef.current) return;
+        player.replace({ uri });
         player.play();
-      } catch {
-        // player may be mid-release; the next status update reports the error
+        pushHistoryTrack(track);
+      } catch (error) {
+        if (req !== requestRef.current) return;
+        setErrorMessage(describeError(error, 'Не удалось воспроизвести трек.'));
       }
-      pushHistoryTrack(track);
     },
     [player, pushHistoryTrack, settings.wifiOnly],
   );
@@ -92,15 +111,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     (track: Track, nextQueue?: Track[]) => {
       const q = nextQueue && nextQueue.length ? nextQueue : [track];
       const i = Math.max(0, q.findIndex((t) => t.id === track.id));
-      loadAt(i, q);
+      void loadAt(i, q);
     },
     [loadAt],
   );
 
   const toggle = useCallback(() => {
+    if (!current) return;
     if (status.playing) player.pause();
     else player.play();
-  }, [player, status.playing]);
+  }, [current, player, status.playing]);
 
   const seek = useCallback(
     (seconds: number) => {
@@ -110,7 +130,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   );
 
   const next = useCallback(() => {
-    if (index < queue.length - 1) loadAt(index + 1, queue);
+    if (index < queue.length - 1) void loadAt(index + 1, queue);
     else {
       if (current) stop(current, status.currentTime, duration);
       player.pause();
@@ -118,20 +138,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [current, duration, index, loadAt, player, queue, status.currentTime]);
 
   const previousTrack = useCallback(() => {
-    if (index > 0) loadAt(index - 1, queue);
+    if (index > 0) void loadAt(index - 1, queue);
     else player.seekTo(0).catch(() => {});
   }, [index, loadAt, player, queue]);
 
   const retry = useCallback(() => {
-    loadAt(index, queue);
-  }, [index, loadAt, queue]);
+    if (current) invalidateStream(current.id);
+    retriedRef.current = null;
+    void loadAt(index, queue);
+  }, [current, index, loadAt, queue]);
 
   const prev = useCallback(() => {
     if (status.currentTime > 3) {
       player.seekTo(0).catch(() => {});
       return;
     }
-    if (index > 0) loadAt(index - 1, queue);
+    if (index > 0) void loadAt(index - 1, queue);
     else player.seekTo(0).catch(() => {});
   }, [index, loadAt, player, queue, status.currentTime]);
 
@@ -149,8 +171,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [status.didJustFinish, next, settings.autoplay, player]);
 
+  // Signed CDN URLs expire: on a playback error re-resolve once per track.
   useEffect(() => {
-    if (!current) return;
+    if (!status.error || !current) return;
+    const previous = retriedRef.current;
+    if (previous?.id === current.id && previous.count >= 1) {
+      setErrorMessage(String(status.error));
+      return;
+    }
+    retriedRef.current = { id: current.id, count: 1 };
+    invalidateStream(current.id);
+    void loadAt(index, queue);
+  }, [status.error, current, index, queue, loadAt]);
+
+  useEffect(() => {
+    if (!status.error) retriedRef.current = null;
+  }, [status.error]);
+
+  useEffect(() => {
+    if (!current || !LOCKSCREEN_ENABLED) return;
     try {
       player.setActiveForLockScreen(true, {
         title: current.title,
@@ -176,7 +215,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       isBuffering: status.isBuffering,
       position: status.currentTime,
       duration,
-      hasError: !!status.error,
+      hasError: !!status.error || !!errorMessage,
+      errorMessage,
       blocked,
       playTrack,
       toggle,
@@ -194,6 +234,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       status.currentTime,
       status.error,
       duration,
+      errorMessage,
       blocked,
       playTrack,
       toggle,

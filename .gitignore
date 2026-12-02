@@ -39,6 +39,11 @@ yarn-error.*
 .hallmark/
 dist-smoke/
 
+# agent tooling / local workspace notes
+ECC/
+.idea/
+.superpowers/
+
 # typescript
 *.tsbuildinfo
 

@@ -158,16 +158,15 @@ export function Chip({
 export function TrackRow({
   track,
   index,
-  active,
   queue,
 }: {
   track: Track;
   index: number;
-  active?: boolean;
   queue?: Track[];
 }) {
-  const { playTrack } = usePlayer();
+  const { playTrack, current } = usePlayer();
   const router = useRouter();
+  const active = current?.id === track.id;
 
   return (
     <ScalePressable

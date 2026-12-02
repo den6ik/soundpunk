@@ -21,6 +21,9 @@
   "exclude": [
     "**/*.test.ts",
     "node_modules",
+    "ECC",
+    "dist",
+    "dist-smoke",
     "babel.config.js",
     "metro.config.js",
     "jest.config.js",

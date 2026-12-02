@@ -7,20 +7,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@/components/Icon';
 import { BackdropFX, Equalizer, GlitchTitle, HazardStripe, HeroGradient, PulseRings } from '@/components/fx';
 import { Chip, FeatureCard, Kicker, NeonButton, SectionTitle, StatusCard, TrackRow } from '@/components/ui';
-import { getTrending } from '@/data/audius';
 import { fmtPlays } from '@/data/format';
 import { genreLinks, mixLinks } from '@/data/genres';
+import { describeError, getTrending } from '@/data/soundcloud';
 import type { Track } from '@/data/types';
 import { useLibrary } from '@/library/LibraryProvider';
 import { usePlayer } from '@/player/PlayerProvider';
 import { colors, display, font, weight } from '@/theme';
 
-type LoadState = { status: 'loading' | 'error' | 'ready'; tracks: Track[] };
+type LoadState = { status: 'loading' | 'error' | 'ready'; tracks: Track[]; hint?: string };
 
-function searchHref(p: { label?: string; genre?: string; query?: string }) {
+function searchHref(p: { label?: string; query?: string }) {
   const params: Record<string, string> = {};
   if (p.label) params.label = p.label;
-  if (p.genre) params.genre = p.genre;
   if (p.query) params.query = p.query;
   return { pathname: '/search' as const, params };
 }
@@ -35,8 +34,8 @@ export default function HomeScreen() {
     try {
       const tracks = await getTrending(20);
       setState({ status: 'ready', tracks });
-    } catch {
-      setState({ status: 'error', tracks: [] });
+    } catch (error) {
+      setState({ status: 'error', tracks: [], hint: describeError(error) });
     }
   }, []);
 
@@ -105,20 +104,20 @@ export default function HomeScreen() {
               marginBottom: 16,
             }}>
             <Equalizer bars={3} color={colors.pink} height={12} width={2} />
-            <Kicker color={colors.pink}>ОТКРЫТЫЙ ПОТОК · AUDIUS</Kicker>
+            <Kicker color={colors.pink}>ОТКРЫТЫЙ ПОТОК · SOUNDCLOUD</Kicker>
           </View>
 
           {state.status === 'loading' ? (
             <StatusCard
               title="Загрузка сигнала"
-              hint="Подключаемся к открытому каталогу Audius."
+              hint="Подключаемся к открытому каталогу SoundCloud."
               icon="radio-outline"
             />
           ) : state.status === 'error' ? (
             <View style={{ gap: 10 }}>
               <StatusCard
                 title="Нет сигнала"
-                hint="Не удалось связаться с Audius. Проверьте сеть и попробуйте снова."
+                hint={state.hint ?? 'Не удалось связаться с SoundCloud. Проверьте сеть и попробуйте снова.'}
                 icon="cloud-offline-outline"
               />
               <NeonButton label="Повторить" icon="refresh" onPress={retry} />
@@ -207,7 +206,7 @@ export default function HomeScreen() {
                   <Chip
                     key={g.id}
                     label={g.label}
-                    onPress={() => router.push(searchHref({ label: g.label, genre: g.genre, query: g.query }))}
+                    onPress={() => router.push(searchHref({ label: g.label, query: g.query }))}
                   />
                 ))}
               </View>
@@ -218,7 +217,7 @@ export default function HomeScreen() {
                 {fresh.length ? (
                   fresh
                     .slice(0, 6)
-                    .map((t, i) => <TrackRow key={t.id} track={t} index={i} queue={fresh} active={i === 0} />)
+                    .map((t, i) => <TrackRow key={t.id} track={t} index={i} queue={fresh} />)
                 ) : (
                   <StatusCard
                     title="Пока пусто"
@@ -236,8 +235,8 @@ export default function HomeScreen() {
                     key={m.id}
                     code={m.code}
                     title={m.title}
-                    subtitle={m.genre ?? 'Подборка'}
-                    onPress={() => router.push(searchHref({ label: m.title, genre: m.genre, query: m.query }))}
+                    subtitle={m.subtitle}
+                    onPress={() => router.push(searchHref({ label: m.title, query: m.query }))}
                   />
                 ))}
               </ScrollView>

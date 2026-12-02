@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pushHistory } from './history.ts';
+
 import type { Track } from '../data/types.ts';
+import { pushHistory } from './history.ts';
 
 const t = (id: string): Track => ({
   id,
@@ -11,7 +12,7 @@ const t = (id: string): Track => ({
   plays: 0,
   genre: '',
   permalink: '',
-  streamUrl: '',
+  source: 'soundcloud',
 });
 
 test('pushHistory puts newest first', () => {

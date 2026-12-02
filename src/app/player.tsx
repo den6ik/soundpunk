@@ -16,8 +16,8 @@ import {
   ScalePressable,
 } from '@/components/fx';
 import { Kicker, NeonButton, StatusCard } from '@/components/ui';
-import { getTrack } from '@/data/audius';
 import { fmtDuration, fmtPlays } from '@/data/format';
+import { describeError, getTrack } from '@/data/soundcloud';
 import { useLibrary } from '@/library/LibraryProvider';
 import { usePlayer } from '@/player/PlayerProvider';
 import { resolveSwipe } from '@/player/swipe';
@@ -62,6 +62,7 @@ export default function PlayerScreen() {
     position,
     duration,
     hasError,
+    errorMessage,
     blocked,
     playTrack,
     toggle,
@@ -75,7 +76,7 @@ export default function PlayerScreen() {
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [barWidth, setBarWidth] = useState(0);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const handledId = useRef<string | null>(null);
 
   const loadById = useCallback(
@@ -83,9 +84,9 @@ export default function PlayerScreen() {
       getTrack(trackId)
         .then((t) => {
           if (t) playTrack(t, [t]);
-          else setLoadError(true);
+          else setLoadError('Трек не найден в SoundCloud: возможно, он удалён.');
         })
-        .catch(() => setLoadError(true));
+        .catch((error) => setLoadError(describeError(error)));
     },
     [playTrack],
   );
@@ -100,7 +101,7 @@ export default function PlayerScreen() {
 
   const retryDeepLink = () => {
     if (!id) return;
-    setLoadError(false);
+    setLoadError(null);
     handledId.current = null;
     loadById(id);
   };
@@ -114,11 +115,7 @@ export default function PlayerScreen() {
             <TopBar onBack={() => router.back()} onSettings={() => router.push('/settings')} />
             {loadError ? (
               <View style={{ gap: 10 }}>
-                <StatusCard
-                  title="Нет сигнала"
-                  hint="Не удалось загрузить трек из Audius. Проверьте сеть и попробуйте снова."
-                  icon="cloud-offline-outline"
-                />
+                <StatusCard title="Нет сигнала" hint={loadError} icon="cloud-offline-outline" />
                 {id ? <NeonButton label="Повторить" icon="refresh" onPress={retryDeepLink} /> : null}
               </View>
             ) : (
@@ -157,55 +154,58 @@ export default function PlayerScreen() {
             <View
               style={{
                 aspectRatio: 1,
-              width: '100%',
-              maxWidth: 440,
-              alignSelf: 'center',
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: 'rgba(252,238,10,0.45)',
-              backgroundColor: colors.surface,
-              overflow: 'hidden',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 20,
-            }}>
-            {current.artwork ? (
-              <Image source={current.artwork} style={StyleSheet.absoluteFill} contentFit="cover" />
-            ) : null}
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(7,6,11,0.35)' }]} />
-            <View
-              pointerEvents="none"
-              style={StyleSheet.absoluteFill}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants">
-              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                <PulseRings size={260} color={colors.cyan} count={3} />
-                <View style={StyleSheet.absoluteFill}>
-                  <PulseRings size={170} color={colors.pink} count={2} />
+                width: '100%',
+                maxWidth: 440,
+                alignSelf: 'center',
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: 'rgba(252,238,10,0.45)',
+                backgroundColor: colors.surface,
+                overflow: 'hidden',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 20,
+              }}>
+              {current.artwork ? (
+                <Image source={current.artwork} style={StyleSheet.absoluteFill} contentFit="cover" />
+              ) : null}
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(7,6,11,0.35)' }]} />
+              <View
+                pointerEvents="none"
+                style={StyleSheet.absoluteFill}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants">
+                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                  <PulseRings size={260} color={colors.cyan} count={3} />
+                  <View style={StyleSheet.absoluteFill}>
+                    <PulseRings size={170} color={colors.pink} count={2} />
+                  </View>
                 </View>
               </View>
-            </View>
-            <HeroGradient />
-            <View
-              style={{
-                position: 'absolute',
-                bottom: 14,
-                left: 14,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-              }}>
-              <Equalizer bars={9} height={22} color={isPlaying ? colors.accent : colors.textDim} />
-              <Kicker color={isPlaying ? colors.accent : colors.textDim}>
-                {isBuffering ? 'БУФЕРИЗАЦИЯ' : isPlaying ? 'ВОСПРОИЗВЕДЕНИЕ' : 'ПАУЗА'}
-              </Kicker>
-            </View>
+              <HeroGradient />
+              <View
+                style={{
+                  position: 'absolute',
+                  bottom: 14,
+                  left: 14,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                }}>
+                <Equalizer bars={9} height={22} color={isPlaying ? colors.accent : colors.textDim} />
+                <Kicker color={isPlaying ? colors.accent : colors.textDim}>
+                  {isBuffering ? 'БУФЕРИЗАЦИЯ' : isPlaying ? 'ВОСПРОИЗВЕДЕНИЕ' : 'ПАУЗА'}
+                </Kicker>
+              </View>
             </View>
           </GestureDetector>
 
           {/* Title */}
           <View style={{ gap: 4, marginBottom: 16 }}>
-            <Kicker color={colors.pink}>{current.genre || 'AUDIUS'}</Kicker>
+            <Kicker color={colors.pink}>
+              {current.genre || 'SOUNDCLOUD'}
+              {current.preview ? ' · ПРЕВЬЮ 30 С' : ''}
+            </Kicker>
             <GlitchTitle
               text={current.title}
               style={{ fontFamily: display, fontWeight: weight.black, fontSize: font.hero - 4, textTransform: 'uppercase' }}
@@ -225,6 +225,12 @@ export default function PlayerScreen() {
               onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
               accessibilityRole="adjustable"
               accessibilityLabel="Перемотка"
+              accessibilityValue={{ min: 0, max: Math.max(0, Math.round(duration)), now: Math.round(position) }}
+              accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+              onAccessibilityAction={(e) => {
+                const delta = e.nativeEvent.actionName === 'increment' ? 10 : -10;
+                seek(Math.min(Math.max(0, position + delta), duration));
+              }}
               style={{ height: 24, justifyContent: 'center' }}>
               <View
                 style={{ height: 6, backgroundColor: 'rgba(130,130,160,0.25)', borderRadius: 3, overflow: 'hidden' }}>
@@ -285,10 +291,10 @@ export default function PlayerScreen() {
             <View style={{ gap: 10, marginBottom: 16 }}>
               <StatusCard
                 title="Ошибка воспроизведения"
-                hint="Трек не загрузился. Попробуйте ещё раз."
+                hint={errorMessage ?? 'Трек не загрузился. Попробуйте ещё раз.'}
                 icon="warning-outline"
               />
-              <NeonButton label="Повторить" icon="refresh" onPress={() => playTrack(current, queue)} />
+              <NeonButton label="Повторить" icon="refresh" onPress={retry} />
             </View>
           ) : null}
 
@@ -327,7 +333,8 @@ export default function PlayerScreen() {
               variant="ghost"
               compact
               onPress={() => {
-                Share.share({ message: `https://audius.co${current.permalink}` }).catch(() => {});
+                const url = current.permalink || 'https://soundcloud.com';
+                Share.share({ message: url, url }).catch(() => {});
               }}
               style={{ flex: 1 }}
             />
