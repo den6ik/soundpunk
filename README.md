@@ -2,6 +2,10 @@
 
 Музыкальный плеер для Android и iOS на Expo / React Native. Каталог — публичный веб-каталог **SoundCloud**: тренды, поиск, жанровые подборки, избранное и история. Приложение не хранит музыку у себя — оно только стримит её из SoundCloud.
 
+## Скачать APK
+
+Готовый Android-APK: [cyberpunk.apk](https://github.com/den6ik/soundpunk/releases/download/v2.0.0/cyberpunk.apk) (99.8 MB, релиз [v2.0.0](https://github.com/den6ik/soundpunk/releases/tag/v2.0.0)). Подписан preview-ключом EAS — для внутреннего тестирования, не для Google Play.
+
 ## Возможности
 
 - Тренды SoundCloud и живой поиск по трекам и артистам
